@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
@@ -108,6 +108,33 @@ static class Rules {
   public static string MHz(long hz){return (hz/1000000m).ToString("0.000000",C);}
   public static string Band(long hz){return hz>=1240000000?"23 cm":hz>=430000000?"70 cm":hz>=144000000?"2 m":"Other";}
 }
+sealed class RepeaterPlan {
+ public long Rx,Tx;public int Offset,Direction;
+ public static string Name(int direction){return direction==0?"Simplex":direction<0?"DUP-":"DUP+";}
+ public static string Magnitude(int hz){return (hz/1000000m).ToString("0.000",Rules.C);}
+ public static RepeaterPlan For(long rx,int choice){
+   int rf=BandPair.BandOf(rx);
+   if(rf!=2&&rf!=70)throw new ArgumentException("Repeater offsets are available for 2 m and 70 cm only.");
+   int magnitude=rf==2?600000:5000000;
+   int direction=0;
+   if(choice==0){
+     if(rf==2){if((rx>=145200000&&rx<145500000)||(rx>=146610000&&rx<=146970000))direction=-1;else if(rx>=147000000&&rx<=147390000)direction=1;}
+     else {if(rx>=442000000&&rx<445000000)direction=1;else if(rx>=447000000&&rx<450000000)direction=-1;}
+   }else if(choice==2)direction=-1;else if(choice==3)direction=1;else if(choice!=1)throw new ArgumentException("Choose a duplex mode.");
+   long tx=rx+direction*(long)magnitude;
+   if(BandPair.BandOf(tx)!=rf)throw new ArgumentException("Proposed TX is outside the selected RF band.");
+   return new RepeaterPlan{Rx=rx,Tx=tx,Offset=direction==0?0:magnitude,Direction=direction};
+ }
+}
+sealed class RepeaterResult {
+ public BandPair After;public RepeaterPlan Requested;public int Offset;public int? Direction;
+ public bool Applied;
+}
+sealed class PowerResult {public BandPair Before,After;public int? Level;public int Requested;public bool Applied;}
+static class PowerLevel {
+ public static int Raw(int percent){if(percent<0||percent>100)throw new ArgumentException("Power control must be 0-100%.");return (int)Math.Round(percent*255.0/100,MidpointRounding.AwayFromZero);}
+ public static int Percent(int raw){if(raw<0||raw>255)throw new ArgumentException("Invalid RF power level.");return (int)Math.Round(raw*100.0/255,MidpointRounding.AwayFromZero);}
+}
 interface IRig:IDisposable {State Read(); BandPair ReadBands(); BandPair ProbeBands(string restore);void Freq(long hz);void Mode(string mode,int width);void Vfo(string vfo); ToneState ReadTone(); void SetTone(int type,int tx,int rx);}
 class Demo:IRig {
   readonly Dictionary<string,State> slots=new Dictionary<string,State>{
@@ -142,6 +169,24 @@ class Demo:IRig {
   public void Vfo(string v){active=v;}
   public ToneState ReadTone(){ToneState t;if(!tones.TryGetValue(active,out t)){t=new ToneState{Tx=885,Rx=885,Encode=0,Squelch=0};tones[active]=t;}return t;}
   public void SetTone(int type,int tx,int rx){var t=ReadTone();if(type==1)t.Tx=tx;if(type==2)t.Rx=rx;t.Encode=type==1?1:0;t.Squelch=type==2?1:0;}
+  int simulatedPower=64;
+  public PowerResult Power(int raw,bool apply){
+    if(raw<0||raw>255)throw new ArgumentException("Invalid RF power level.");
+    var before=ReadBands();if(apply)simulatedPower=raw;
+    return new PowerResult{Before=before,After=ReadBands(),Requested=raw,Level=simulatedPower,Applied=apply};
+  }
+  readonly Dictionary<int,int> duplexOffsets=new Dictionary<int,int>{{2,600000},{70,5000000}};
+  readonly Dictionary<int,int> duplexDirections=new Dictionary<int,int>{{2,0},{70,0}};
+  public RepeaterResult Repeater(string target,long expected,int choice,bool apply){
+    if(target!="Main")throw new ArgumentException("Normal-mode repeater operation requires MAIN. Swap MAIN/SUB first.");
+    long hz=slots[target].Hz;int rf=BandPair.BandOf(hz);
+    if(slots[target].Mode!="FM")throw new ArgumentException("Repeater controls require FM on the selected band.");
+    if(apply&&hz!=expected)throw new ArgumentException("Frequency changed. Read both and review.");
+    var plan=RepeaterPlan.For(hz,apply?choice:1);
+    active=target;
+    if(apply){if(plan.Direction!=0)duplexOffsets[rf]=plan.Offset;duplexDirections[rf]=plan.Direction;}
+    return new RepeaterResult{After=ReadBands(),Requested=plan,Applied=apply,Offset=duplexOffsets[rf],Direction=duplexDirections[rf]};
+  }
   public void Dispose(){}
 }
 class Hamlib:IRig {
@@ -213,6 +258,9 @@ class Hamlib:IRig {
 
 
 }
+
+
+
 
 
 

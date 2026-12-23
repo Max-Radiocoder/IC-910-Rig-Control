@@ -1,87 +1,197 @@
-IC-910 Rig Control v1.7
-=======================
+﻿IC-910 Rig Control v1.13
+========================
 
-INSTALLING ON ANOTHER WINDOWS COMPUTER
---------------------------------------
-1. Extract this ZIP completely, then run IC910RigControl-Setup.exe.
-2. Choose Install. Setup installs for the current Windows user under
-   %LOCALAPPDATA%\Programs\IC910RigControl, creates a Start Menu
-   shortcut and optionally creates a desktop shortcut.
-3. Launch IC-910 Rig Control. Demo mode needs no radio.
-4. On the radio computer, verify the serial port in Device Manager;
-   COM3 is the app's default but the other PC may assign a different
-   COM number. Install the correct serial adapter driver separately
-   if your CT-17 interface requires one.
-5. Connect using Direct CI-V; 9600 baud, CI-V 60h, DTR/RTS disabled.
-   Confirm both frequencies match the radio. Keep Auto Refresh off
-   during initial tests and when transmitting.
+RELEASE SUMMARY
+---------------
+v1.13 fixes a v1.12 Direct CI-V regression: the physical serial
+read whitelist rejected the new 03 frequency read during confirmed
+TX, stopping Auto Refresh. The app now permits that exact read
+payload, with the same whitelist used by both real transport and
+offline fixtures. No automatic band switching or PTT/frequency
+writes were added. The v1.11 physically verified receive meter
+and v1.12 Monitor MAIN/SUB controls remain. The radio's actual
+duplex setting must be confirmed separately before any TX test.
+No software PTT or satellite operation is implemented.
 
-No administrator rights or internet download are needed by Setup.
-Requires Windows with .NET Framework 4.5 or later. Setup is unsigned,
-so Windows may show a publisher/verification warning. Verify its
-origin before installing. An optional portable copy is included.
-Hamlib's rigctld.exe is not bundled: Direct CI-V (the physically
-tested default) does not need Hamlib installed. For the optional
-Hamlib + CI-V engine, install Hamlib on that computer separately
-and use Browse to locate rigctld.exe.
+AUTO REFRESH
+------------
+Auto Refresh now defaults to 0.5 seconds (500 ms). Select 0.5, 1
+or 3 seconds beside the checkbox. The actual interval depends on
+serial speed and radio response times. Only one transaction runs
+at a time. All manual controls await any pending poll. Drop-down
+and staged frequency edits are not changed by background reads.
 
-To upgrade, close the app and run the newer installer. To uninstall,
-use Windows Settings > Apps > Installed apps > IC-910 Rig Control
-or Control Panel > Programs and Features. Only the installed files
-and matching shortcuts are removed; standalone portable copies and
-unrelated files remain untouched.
+Direct CI-V polling sends only these read requests:
+  03       current RF frequency
+  15 02    active receive S-meter level
+  1C 00    RX/TX status, if supported (read query only)
+No background band selection, retuning, tone, power, duplex or
+PTT write is performed. One missed frequency response is retried;
+two misses stop Auto Refresh without unsafe repeat writes. Use
+Read both while receiving to recover, or Disconnect.
+Read both must be used after a physical M/S band exchange because
+a frequency read alone cannot detect a changed MAIN/SUB assignment.
+The last verified RF assignment is used to update one display only.
 
-WHAT IS NEW IN v1.7
--------------------
-* Beveled metallic-blue title with shaded depth and highlighted edges.
-* Removed the bottom embedded Activity log. The button at the top
-  opens the session log and lets you Copy log. Command results/errors
-  still appear in the compact status line.
-* Shorter main window. All radio control functionality from v1.6
-  remains unchanged.
-* Per-user Windows setup executable and optional desktop shortcut,
-  Start Menu shortcut, and uninstall registration.
+SIGNAL METER
+------------
+Previously the S-meter updated only on explicit radio reads.
+Now it is sampled approximately once per second during Auto
+Refresh, or at the selected slower refresh interval. The displayed
+raw 0-255 level is relative, not a calibrated S-unit or dBm value.
+Two stacked rows show MAIN access and SUB access. One receiver
+can be sampled at a time via the documented CI-V S-meter query.
+Click Monitor MAIN or Monitor SUB (equivalent to selecting the
+target and clicking Select band). These are explicit access
+operations, not MAIN/SUB RF swaps. The other row prompts you to
+select it to sample. The operator verified each access works.
+The app never alternates MAIN/SUB in the background, because
+previous automatic band selection caused instability. Unsupported or
+malformed meter responses are shown as unavailable. The app backs
+off 5-10 seconds before retrying the optional read; the frequency
+poll continues. If the actual S-meter shows a strong signal but
+the app stays at zero or unavailable, copy the Activity log.
 
-OPERATING CONTROLS
+MAIN TX DISPLAY
+---------------
+A later IC-910H instruction manual lists a read of transceiver
+condition, CI-V 1C 00. Earlier radios may reject this query.
+The app NEVER sends a 1C status data byte or a PTT write; it only
+reads status. No actual TX capability is assumed until a valid
+response is received. A rejected query is not sent again during
+that connection; a timeout is backed off. 
+
+During reported TX, the app now continues read-only CI-V 03
+frequency queries, without changing radio access. If the response
+is a changed frequency on the verified MAIN RF band, the display
+shows the actual reported frequency in red, marked TX frequency
+read. It is not a calibrated RF measurement. If a response is
+missing, from SUB, or still reports the receive frequency, the
+last applied/read MAIN duplex setting can provide the calculated
+TX frequency; this is explicitly labelled TX calculated. Without
+either source the app holds RX rather than guessing. The separate
+RX and SUB frequencies and repeater preview are preserved
+internally. RX colour and value return upon release. A rejected
+or missing frequency reply during TX backs off briefly without
+stopping Auto Refresh. The S-meter is paused during reported TX.
+If a recently confirmed RX sample changes the MAIN frequency,
+a second status query checks for PTT beginning mid-poll.
+
+If TX status is unavailable and a frequency query matches the
+known duplex TX frequency, the large MAIN display shows the
+sampled offset and explicitly labels it possible TX (unconfirmed).
+A matching frequency alone does not establish PTT state. If the
+older firmware reports only RX or only SUB while keyed, the
+display cannot reliably follow PTT via CI-V alone. The separate
+TX preview still shows the planned frequency. Never change radio
+settings while transmitting. Known/possible TX samples block
+manual writes until receive readback or receive-only recovery.
+Turn Auto Refresh on to use the display; turning it off holds
+the last RX snapshot. Use only a suitable dummy load and low
+power for initial brief TX-display testing.
+
+REPEATER / DUPLEX
+-----------------
+MAIN is the normal-mode transmit band, independent of the app's
+frequency tuning target. To operate a repeater on the other RF
+band, exchange MAIN/SUB, then verify receive frequency and FM.
+The repeater panel always applies to MAIN. Auto recommendations:
+  2 m:   145.200 to below 145.500 MHz       -0.600 MHz
+         146.610 through 146.970 MHz       -0.600 MHz
+         147.000 through 147.390 MHz       +0.600 MHz
+  70 cm: 442.000 to below 445.000 MHz       +5.000 MHz
+         447.000 to below 450.000 MHz       -5.000 MHz
+Other frequencies default to simplex. VHF uses ARRL US output
+ranges; UHF uses a common US convention in local-option ranges.
+The Japan-market radio may not support these frequencies.
+Check your local repeater and actual supported TX limits.
+Simplex, DUP- and DUP+ override Auto. Auto only recommends;
+Apply duplex explicitly sets the radio. No new offset support
+for 23 cm. Read duplex verifies stored magnitude and direction
+if supported; direction ACK is not independently verified.
+If a fresh valid dual-band snapshot differs from the preview,
+review it and click Apply duplex again. No stale request is sent.
+An uncertain write stops control until Read both.
+
+TX POWER
+--------
+Set MAIN RF power with the 0-100% slider, then Apply power.
+Read power queries the setting. 0% is minimum control level,
+not zero transmitted watts. 100% is maximum control level.
+The control range depends on the regional model. Actual watts
+are not measured or assumed to vary linearly. With supported
+readback the app checks the raw setting. Acknowledgment without
+readback is marked ACK only. Neither the power control nor
+repeater controls key the radio. Change settings in receive only.
+
+OTHER CONTROLS
+--------------
+Independent MAIN/SUB frequency and A/B selection, mode controls,
+frequency presets, swap MAIN/SUB, PL tone/CTCSS, and Probe bands
+are retained. Presets fill the frequency field; Set frequency
+applies it. Select band changes the accessed band and obtains a
+verified two-band snapshot. Read both restores original access.
+Probe bands obtains a diagnostic snapshot and restores the chosen
+target. Read PL reports stored tone settings, when supported.
+Apply PL verifies the reported flags and tone. Optional 23 cm
+operation requires the UX-910. Use normal VFO mode.
+
+TEST ON YOUR RADIO
 ------------------
-Frequency Presets fill the entry and target the existing RF slot:
-2 m 145.500 MHz; 70 cm 435.000 MHz; 23 cm 1296.100 MHz (UX-910
-option required). Click Set frequency to change the radio. Assign
-an unassigned RF band at the radio, then Read both.
+1. Close v1.12. Install or run this version. Direct CI-V with
+   COM3 / 9600 / CI-V 60h if connection settings are unchanged.
+2. Enable Auto Refresh; choose 0.5 s. Tune the radio dial on
+   both RF bands and verify that only the matching slot changes.
+3. Receive a strong signal on the accessed band and compare the
+   actual S-meter with the app raw level. Click Monitor MAIN, then Monitor SUB while receiving the same signal, and note both raw levels. Then tune a quiet
+   frequency. If the meter stays zero/unavailable, share the log.
+4. Set MAIN to FM at a locally appropriate, supported repeater
+   receive frequency, e.g. 145.300 MHz and DUP- (144.700 MHz TX)
+   if authorized. Click Apply duplex in receive. Confirm the
+   stored shift, the direction, and DUP indication on the radio.
+   If the radio does not shift with the app disconnected, stop
+   and check its settings before connecting for the next TX test.
+5. With a suitable dummy load, low power and Auto Refresh ON,
+   briefly key the mic. Observe whether MAIN shows TX frequency read, TX calculated,
+   possible TX offset, or the RX frequency. Release the mic before
+   any further app commands. Confirm return to RX.
+6. If the new features malfunction, open Activity log, copy the
+   recent entries (especially 03, 15 02 and 1C 00 replies), and share.
+   Report whether Auto Refresh stops or stays stable.
 
-Target band chooses MAIN or SUB for frequency, +/- step, mode and PL.
-Select Active Band accesses that target directly, without exchanging
-RF bands or selecting VFO A/B.
-
-Auto Refresh tries to update radio readback approximately every 2.5
-seconds. It temporarily selects the two access bands before restoring
-the original. Keep off while transmitting. Read both refreshes
-manual changes; application writes also refresh both displays.
-
-VFO A / VFO B are independent buttons above MAIN and SUB. Last req is
-the acknowledged request, not an independent A/B readback; confirm
-the radio's indicators.
-
-Swap MAIN/SUB exchanges the RF assignments with one command, verifies
-both exact frequencies and makes no automatic frequency write or retry.
-Use while receiving only. If unverified, check the front panel and
-Activity log. The front-panel M/S button plus Read both is a fallback.
-
-PL: select an FM target, then Read PL. Choose TX encode, TSQL or Off,
-select a CTCSS frequency and Apply PL. The app compares the requested
-settings with the radio readback. No transmission is required.
-No software PTT or transmit control is supplied.
+INSTALLATION
+------------
+Extract ZIP, close the previous app and run IC910RigControl-Setup.exe.
+Choose Just me (default, no admin) or All users (Program Files,
+shared Start Menu, optional shared desktop shortcut and Windows
+administrator approval). Both scopes have separate ownership
+markers, registry entries and uninstall behavior; uninstall
+only the edition/scope intended. The installer is unsigned.
+Requires .NET Framework 4.5+
+and is unsigned. Check its origin before accepting Windows prompts.
+The portable executable can run without installing. Direct CI-V
+needs no Hamlib. Optional Hamlib + CI-V requires Hamlib installed;
+the earlier physical relay connection was unsuccessful. New TX
+status, live raw S-meter and fast direct polls are intended for
+Direct CI-V. Hamlib mode uses its existing read operation and
+does not implement the new CI-V status query.
 
 VALIDATION
 ----------
-The owner physically tested v1.4 frequency, mode, VFO A/B and PL,
-and v1.5 frequency presets and RF-band exchange. v1.7 maintains
-the tested behavior and readback safeguards. 99 offline app checks
-passed, including activity-log retention and command status display.
-All 8 installer tests exercise the embedded payload, updates, shortcuts
-and targeted removal in a workspace test directory, not a live
-installation on the owner's machine. The new release still needs
-a physical radio test.
+Offline tests cover: CI-V frame validation, live S-meter,
+optional status readback/fallback, selectable refresh interval,
+separate RX data and TX display, no PTT writes, serialized polling,
+previous tuning/duplex/PL/power tests and recovery.
+Isolated installer test report included. Actual UAC, Program Files,
+registry entries, and shared desktop were not modified during tests.
+V1.13 requires radio testing; no GitHub publishing until approved.
+Source, build.cmd, checksums, test reports and demo preview included.
 
-Source code, setup source, build instructions, tests and screenshot
-are included. Demo-preview.png depicts simulated data.
+REFERENCES
+----------
+Icom IC-910H instruction manual, later command table p. 79:
+https://www.manualslib.com/manual/514338/Icom-Ic-910h.html?page=81
+Icom Japanese IC-910/D instructions:
+https://www.radiomanual.info/schemi/ICOM_VU/IC-910_D_user_JA.pdf
+ARRL US band plan:
+https://www.arrl.org/band-plan
