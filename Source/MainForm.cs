@@ -102,12 +102,12 @@ class MainForm:Form {
   readonly List<Control> radio=new List<Control>();
   readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
   public MainForm(){
-    Text="IC-910 Rig Control v1.13";Size=new Size(1020,948);MinimumSize=new Size(970,600);StartPosition=FormStartPosition.CenterScreen;
+    Text="IC-910 Rig Control v1.13 PH";Size=new Size(1020,948);MinimumSize=new Size(970,600);StartPosition=FormStartPosition.CenterScreen;
     BackColor=Bg;ForeColor=Ink;Font=new Font("Segoe UI",10);AutoScaleMode=AutoScaleMode.Dpi;
     var host=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=Bg};Controls.Add(host); var root=new TableLayoutPanel{Dock=DockStyle.Top,Height=880,BackColor=Bg,ColumnCount=1,RowCount=7,Padding=new Padding(20,12,20,12)};
     foreach(int h in new[]{66,142,217,153,121,111})root.RowStyles.Add(new RowStyle(SizeType.Absolute,h));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));host.Controls.Add(root);
     var top=new Panel{Dock=DockStyle.Fill};root.Controls.Add(top,0,0);
-    var title=new BeveledTitle{Location=new Point(0,0),Size=new Size(524,46),BackColor=Bg};top.Controls.Add(title);L(top,"CI-V / Hamlib  •  v1.13",3,45,9,Muted,true);
+    var title=new BeveledTitle{Location=new Point(0,0),Size=new Size(524,46),BackColor=Bg};top.Controls.Add(title);L(top,"CI-V / Hamlib  •  v1.13 PH",3,45,9,Muted,true);
     status=L(top,"●  Disconnected",0,0,12,Muted,true);status.AutoSize=false;status.Dock=DockStyle.Right;status.Width=240;status.TextAlign=ContentAlignment.MiddleRight; var activity=B(top,"Activity log",553,13,139,false);activity.Click+=(sender,e)=>ShowActivity();
     var c=Card(root,1);L(c,"Connection",15,8,13,Ink,true);
     com=TB("COM3",90);Field(c,"Serial port",com,15,36);
@@ -182,23 +182,23 @@ class MainForm:Form {
     radio.AddRange(new Control[]{powerSlider,powerApply,powerReadButton});
     toneRead.AutoSize=false;toneRead.Size=new Size(565,19);
     var repCard=Card(root,5);
-    L(repCard,"Repeater / Duplex (FM)",15,7,13,Ink,true);
+    L(repCard,"Repeater / Duplex (PH)",15,7,13,Ink,true);
     repTarget=L(repCard,"MAIN TX",275,11,10,Accent,true);
     L(repCard,"Shift selection",15,35,9,Muted,false);
-    repMode=CB(new[]{"Auto","Simplex","DUP-","DUP+"},0,142);
+    repMode=CB(new[]{"Auto (PARA)","Simplex","DUP-","DUP+"},0,142);
     repMode.Location=new Point(15,53);repCard.Controls.Add(repMode);
     L(repCard,"Offset preview (MHz)",174,35,9,Muted,false);repOffset=L(repCard,"-",176,54,11,Ink,true);
     L(repCard,"RX (MHz)",322,35,9,Muted,false);repRx=L(repCard,"-",322,54,11,Ink,true);
     L(repCard,"TX preview (MHz)",475,35,9,Muted,false);repTx=L(repCard,"-",475,54,11,Accent,true);
     repApply=B(repCard,"Apply duplex",655,48,114,true);
     repReadButton=B(repCard,"Read duplex",779,48,108,false);
-    repRead=L(repCard,"Readback: not read. Auto is a recommendation; Apply duplex sends the setting.",15,83,9,Muted,false);
+    repRead=L(repCard,"Readback: not read. Auto (PARA) is a directory suggestion; verify locally.",15,83,9,Muted,false);
     repRead.AutoSize=false;repRead.Size=new Size(900,19);
     radio.AddRange(new Control[]{repMode,repApply,repReadButton});
+    tips.SetToolTip(repMode,"Auto uses exact frequency matches from a dated PARA directory snapshot. Unlisted or ambiguous outputs require manual choice. Confirm actual local repeater shift.");
     repMode.SelectedIndexChanged+=(sender,e)=>RefreshRepeaterPreview();
     vfo.SelectedIndexChanged+=(sender,e)=>SyncRepeater();
     repApply.Click+=async(sender,e)=>await Repeater(true);repReadButton.Click+=async(sender,e)=>await Repeater(false);
-    tips.SetToolTip(repMode,"Auto uses ARRL 2 m output ranges and common U.S. 70 cm shifts; local coordination may differ. Choose a manual override if needed.");
     tips.SetToolTip(repApply,"Apply the shift to MAIN (TX band) while receiving only. Swap MAIN/SUB first to use the other RF band.");
     tips.SetToolTip(repReadButton,"Read actual stored offset and direction if reported by the radio.");
     var b=new Panel{Dock=DockStyle.Fill,Margin=new Padding(0),BackColor=Bg};root.Controls.Add(b,0,6);
@@ -566,7 +566,7 @@ class MainForm:Form {
     }
     RefreshRepeaterPreview();
   }
-  void ResetRepeaterRead(){repRead.Text="Readback: not read. Auto is a recommendation; Apply duplex sends the setting.";repRead.ForeColor=Muted;}
+  void ResetRepeaterRead(){repRead.Text="Readback: not read. Auto (PARA) is a directory suggestion; verify locally.";repRead.ForeColor=Muted;}
   void SyncRepeater(){
     RefreshRepeaterPreview();
     if(!busy)UpdateControls();
@@ -583,7 +583,11 @@ class MainForm:Form {
     repRx.Text=hz.HasValue?Rules.MHz(hz.Value):"-";repTx.Text="-";repOffset.Text="-";
     if(hz.HasValue){
       try{var plan=RepeaterPlan.For(hz.Value,repMode.SelectedIndex);repOffset.Text=(plan.Direction==0?"0.000":(plan.Direction<0?"-":"+")+RepeaterPlan.Magnitude(plan.Offset));repTx.Text=Rules.MHz(plan.Tx);}
-      catch(ArgumentException){repOffset.Text="Invalid";repTx.Text="Out of band";}
+      catch(ArgumentException){
+        bool missing=repMode.SelectedIndex==0&&RepeaterPlan.PhilippineCenter(hz.Value)&&!RepeaterPlan.IsDirectoryPair(hz.Value);
+        repOffset.Text=missing?"Manual":"Invalid";repTx.Text=missing?"Select shift":"Out of band";
+        if(missing){repTarget.Text="MAIN TX / "+Rules.Band(hz.Value)+"  (no clear PARA match)";repTarget.ForeColor=Muted;}
+      }
     }else if(rig!=null)repRead.Text=(direct||simulated)?"Repeater needs 2 m or 70 cm on MAIN. Swap MAIN/SUB if needed.":"Repeater control requires Direct CI-V.";
   }
   async Task Power(bool apply){

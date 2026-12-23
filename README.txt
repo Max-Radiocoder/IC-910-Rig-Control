@@ -1,17 +1,15 @@
-﻿IC-910 Rig Control v1.13
+﻿IC-910 Rig Control v1.13 PHILIPPINES
 ========================
 
 RELEASE SUMMARY
 ---------------
-v1.13 fixes a v1.12 Direct CI-V regression: the physical serial
-read whitelist rejected the new 03 frequency read during confirmed
-TX, stopping Auto Refresh. The app now permits that exact read
-payload, with the same whitelist used by both real transport and
-offline fixtures. No automatic band switching or PTT/frequency
-writes were added. The v1.11 physically verified receive meter
-and v1.12 Monitor MAIN/SUB controls remain. The radio's actual
-duplex setting must be confirmed separately before any TX test.
-No software PTT or satellite operation is implemented.
+The Philippine edition is based on v1.13 US, with a different
+repeater recommendation policy. Auto (PARA) checks a dated
+Philippine Amateur Radio Association directory snapshot rather
+than applying US frequency ranges. No live repeater availability
+verification is claimed. The Windows installer has its own PH
+install folder, shortcut, and uninstall identity and allows
+Just me or All users. No PTT or satellite operation is implemented.
 
 AUTO REFRESH
 ------------
@@ -95,16 +93,27 @@ REPEATER / DUPLEX
 MAIN is the normal-mode transmit band, independent of the app's
 frequency tuning target. To operate a repeater on the other RF
 band, exchange MAIN/SUB, then verify receive frequency and FM.
-The repeater panel always applies to MAIN. Auto recommendations:
-  2 m:   145.200 to below 145.500 MHz       -0.600 MHz
-         146.610 through 146.970 MHz       -0.600 MHz
-         147.000 through 147.390 MHz       +0.600 MHz
-  70 cm: 442.000 to below 445.000 MHz       +5.000 MHz
-         447.000 to below 450.000 MHz       -5.000 MHz
-Other frequencies default to simplex. VHF uses ARRL US output
-ranges; UHF uses a common US convention in local-option ranges.
-The Japan-market radio may not support these frequencies.
-Check your local repeater and actual supported TX limits.
+The repeater panel always applies to MAIN. Auto (PARA) uses an
+exact output-frequency match against 26 unambiguous, standard
+shift reference pairs in the PARA Philippine repeaters directory,
+snapshot 2026-12-23 (source links below). It is not an official
+nationwide offset-range rule and does not identify a particular
+repeater, current operating status, access permission or PL tone.
+Confirm the actual local pair and tone before applying. Examples
+of directory suggestions:
+  144.740 MHz -0.600 MHz     434.400 MHz +5.000 MHz
+  144.340 MHz +0.600 MHz     439.000 MHz -5.000 MHz
+Missing, conflicting, blank, nonstandard and expressly digital-only
+entries are excluded from Auto (including 145.150 MHz, 145.900 MHz,
+144.860 MHz, 144.120 MHz and 434.650 MHz). No match: select the
+known local standard shift manually, or explicitly select Simplex;
+Auto sends no duplex writes and does not assume simplex.
+Unusual shifts beyond 0.600/5.000 MHz require front-panel setup.
+The app checks Philippine 2 m / 70 cm frequency centers (inside
+144-146 and 430-440 MHz) for duplex writes. This does not determine
+legal authority, permitted emissions, occupied bandwidth, equipment
+restrictions or local coordination. Receive tuning and readback
+are unchanged. Confirm the actual radio and authorization limits.
 Simplex, DUP- and DUP+ override Auto. Auto only recommends;
 Apply duplex explicitly sets the radio. No new offset support
 for 23 cm. Read duplex verifies stored magnitude and direction
@@ -146,7 +155,7 @@ TEST ON YOUR RADIO
    actual S-meter with the app raw level. Click Monitor MAIN, then Monitor SUB while receiving the same signal, and note both raw levels. Then tune a quiet
    frequency. If the meter stays zero/unavailable, share the log.
 4. Set MAIN to FM at a locally appropriate, supported repeater
-   receive frequency, e.g. 145.300 MHz and DUP- (144.700 MHz TX)
+   receive frequency, using a confirmed local pair; the directory preview is only a suggestion
    if authorized. Click Apply duplex in receive. Confirm the
    stored shift, the direction, and DUP indication on the radio.
    If the radio does not shift with the app disconnected, stop
@@ -165,8 +174,9 @@ Extract ZIP, close the previous app and run IC910RigControl-Setup.exe.
 Choose Just me (default, no admin) or All users (Program Files,
 shared Start Menu, optional shared desktop shortcut and Windows
 administrator approval). Both scopes have separate ownership
-markers, registry entries and uninstall behavior; uninstall
-only the edition/scope intended. The installer is unsigned.
+markers, registry entries and uninstall behavior. The PH edition
+uses a distinct install location and shortcuts; it can coexist
+with the US edition. Do not connect two app instances to one radio.
 Requires .NET Framework 4.5+
 and is unsigned. Check its origin before accepting Windows prompts.
 The portable executable can run without installing. Direct CI-V
@@ -184,7 +194,7 @@ separate RX data and TX display, no PTT writes, serialized polling,
 previous tuning/duplex/PL/power tests and recovery.
 Isolated installer test report included. Actual UAC, Program Files,
 registry entries, and shared desktop were not modified during tests.
-V1.13 requires radio testing; no GitHub publishing until approved.
+The Philippine edition requires radio testing; no GitHub publishing until approved.
 Source, build.cmd, checksums, test reports and demo preview included.
 
 REFERENCES
@@ -193,5 +203,11 @@ Icom IC-910H instruction manual, later command table p. 79:
 https://www.manualslib.com/manual/514338/Icom-Ic-910h.html?page=81
 Icom Japanese IC-910/D instructions:
 https://www.radiomanual.info/schemi/ICOM_VU/IC-910_D_user_JA.pdf
-ARRL US band plan:
-https://www.arrl.org/band-plan
+PARA Philippine Repeaters (output/offset reference snapshot, 2026-12-23):
+https://www.para.org.ph/philippine-repeaters.html
+PARA net directory (144.340 +600 confirmation):
+https://www.para.org.ph/nets.html
+PARA frequency allocation:
+https://www.para.org.ph/frequency-allocations.html
+NTC repeater circular (does not establish the exact pair table here):
+https://ntc5.ntc.gov.ph/wp-content/uploads/2025/03/MC-07-08-86-amateur-repeaters.pdf

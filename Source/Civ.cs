@@ -398,7 +398,7 @@ sealed class DirectRig:IRig {
          throw new DuplexReviewException("MAIN/SUB assignment changed. Review the refreshed bands and click Apply duplex again. No duplex write sent.",before);
        long hz=target=="Main"?before.Main.Value:before.Sub.Value;
        if(apply&&hz!=expected)throw new DuplexReviewException("RX changed since the preview. Review the refreshed RX/TX and click Apply duplex again. No duplex write sent.",before);
-       var plan=RepeaterPlan.For(hz,apply?choice:1);
+       var plan=RepeaterPlan.For(hz,apply?choice:1,!apply);
        if(restore!=target)bands.SelectBand(target);
        if(bands.Current()!=hz)throw new TuneSafetyException("Selected RX changed; no duplex write sent.",before);
        if(ReadModeData()[0]!=5)throw new ArgumentException("Repeater controls require FM on the selected band.");

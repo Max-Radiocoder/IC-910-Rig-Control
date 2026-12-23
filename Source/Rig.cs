@@ -112,17 +112,40 @@ sealed class RepeaterPlan {
  public long Rx,Tx;public int Offset,Direction;
  public static string Name(int direction){return direction==0?"Simplex":direction<0?"DUP-":"DUP+";}
  public static string Magnitude(int hz){return (hz/1000000m).ToString("0.000",Rules.C);}
- public static RepeaterPlan For(long rx,int choice){
+ // Snapshot of unambiguous standard-shift pairs in the PARA public directory
+ // (2026-12-23); these are reference pairs, NOT verified operational status.
+ // Exclude blank/ambiguous offset entries, conflicting same-frequency shifts,
+ // nonstandard shifts and entries explicitly digital-only.
+ // https://www.para.org.ph/philippine-repeaters.html
+ // 144.340 also confirmed by https://www.para.org.ph/nets.html
+ static readonly Dictionary<long,int> PhilippinePairs=new Dictionary<long,int>{
+   {144340000,600000},
+   {144690000,-600000},{144720000,-600000},{144740000,-600000},
+   {144760000,-600000},{144840000,-600000},{144880000,-600000},
+   {144920000,-600000},{144940000,-600000},{144960000,-600000},
+   {145000000,-600000},{145180000,-600000},
+   {431100000,5000000},{431550000,5000000},{431850000,5000000},
+   {431900000,5000000},{434025000,5000000},{434200000,5000000},
+   {434350000,5000000},{434400000,5000000},{434450000,5000000},
+   {434750000,5000000},{435500000,-5000000},{436800000,-5000000},
+   {436850000,-5000000},{439000000,-5000000}
+ };
+ public static bool IsDirectoryPair(long rx){return PhilippinePairs.ContainsKey(rx);}
+ // Frequency center check, not an authorization or occupied-bandwidth check.
+ public static bool PhilippineCenter(long hz){return (hz>144000000&&hz<146000000)||(hz>430000000&&hz<440000000);}
+ public static RepeaterPlan For(long rx,int choice,bool readOnly=false){
    int rf=BandPair.BandOf(rx);
    if(rf!=2&&rf!=70)throw new ArgumentException("Repeater offsets are available for 2 m and 70 cm only.");
    int magnitude=rf==2?600000:5000000;
    int direction=0;
+   if(!readOnly&&!PhilippineCenter(rx))throw new ArgumentException("RX is outside the Philippine 2 m / 70 cm frequency-center range.");
    if(choice==0){
-     if(rf==2){if((rx>=145200000&&rx<145500000)||(rx>=146610000&&rx<=146970000))direction=-1;else if(rx>=147000000&&rx<=147390000)direction=1;}
-     else {if(rx>=442000000&&rx<445000000)direction=1;else if(rx>=447000000&&rx<450000000)direction=-1;}
+     int shift;
+     if(!PhilippinePairs.TryGetValue(rx,out shift))throw new ArgumentException("No unambiguous PARA directory match. Confirm the local repeater and choose Simplex, DUP- or DUP+ manually.");
+     magnitude=Math.Abs(shift);direction=Math.Sign(shift);
    }else if(choice==2)direction=-1;else if(choice==3)direction=1;else if(choice!=1)throw new ArgumentException("Choose a duplex mode.");
    long tx=rx+direction*(long)magnitude;
-   if(BandPair.BandOf(tx)!=rf)throw new ArgumentException("Proposed TX is outside the selected RF band.");
+   if(BandPair.BandOf(tx)!=rf||(!readOnly&&!PhilippineCenter(tx)))throw new ArgumentException("Proposed TX is outside the Philippine 2 m / 70 cm frequency-center range.");
    return new RepeaterPlan{Rx=rx,Tx=tx,Offset=direction==0?0:magnitude,Direction=direction};
  }
 }
@@ -182,7 +205,7 @@ class Demo:IRig {
     long hz=slots[target].Hz;int rf=BandPair.BandOf(hz);
     if(slots[target].Mode!="FM")throw new ArgumentException("Repeater controls require FM on the selected band.");
     if(apply&&hz!=expected)throw new ArgumentException("Frequency changed. Read both and review.");
-    var plan=RepeaterPlan.For(hz,apply?choice:1);
+    var plan=RepeaterPlan.For(hz,apply?choice:1,!apply);
     active=target;
     if(apply){if(plan.Direction!=0)duplexOffsets[rf]=plan.Offset;duplexDirections[rf]=plan.Direction;}
     return new RepeaterResult{After=ReadBands(),Requested=plan,Applied=apply,Offset=duplexOffsets[rf],Direction=duplexDirections[rf]};

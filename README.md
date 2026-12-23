@@ -1,6 +1,8 @@
-# IC-910 Rig Control v1.13 US
+# IC-910 Rig Control v1.13 PH
 
-This United States edition retains the original v1.13 rig-control executable, byte for byte. Auto duplex uses the implemented US repeater ranges. The operator confirmed working repeater TX and app display at 145.300 MHz. The application passed 187 offline checks.
+The Philippine edition is based on v1.13 US. Auto (PARA) uses 26 exact standard repeater pairs from the Philippine Amateur Radio Association directory snapshot (2026-12-23). Unlisted, ambiguous, nonstandard or digital-only pairs are not guessed. Choose Simplex or an appropriate manual shift where verified; standard manual shifts are 0.600 MHz and 5.000 MHz. Nonstandard shifts require front-panel setup. No live availability or authorization is implied. Check the local repeater pair and tone. This edition passed 193 offline checks and still requires physical radio testing.
+
+Reference: https://para.org.ph/philippine-repeaters.html
 
 Windows desktop control for the Icom IC-910/IC-910H, using direct CI-V or optional Hamlib + CI-V.
 

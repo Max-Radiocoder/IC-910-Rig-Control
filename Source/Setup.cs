@@ -10,17 +10,17 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
 
-[assembly:AssemblyTitle("IC-910 Rig Control Setup")]
-[assembly:AssemblyDescription("Per-user or all-users installer for IC-910 Rig Control")]
-[assembly:AssemblyProduct("IC-910 Rig Control")]
+[assembly:AssemblyTitle("IC-910 Rig Control PH Setup")]
+[assembly:AssemblyDescription("Per-user or all-users installer for IC-910 Rig Control PH")]
+[assembly:AssemblyProduct("IC-910 Rig Control PH")]
 [assembly:AssemblyVersion("1.13.0.0")]
 [assembly:AssemblyFileVersion("1.13.0.0")]
 
 static class Setup {
-  const string Product="IC-910 Rig Control", Version="1.13", App="IC910RigControl.exe", Maint="Maintenance.exe", Notes="README.txt", Marker=".ic910-owner";
-  const string Owner="IC910RigControl-per-user-v1";
-  const string RegKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\IC910RigControl";
-  const string Folder="IC910RigControl";
+  const string Product="IC-910 Rig Control PH", Version="1.13-PH", App="IC910RigControl.exe", Maint="Maintenance.exe", Notes="README.txt", Marker=".ic910-owner";
+  const string Owner="IC910RigControl-PH-per-user-v1";
+  const string RegKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\IC910RigControl-PH";
+  const string Folder="IC910RigControl-PH";
   static string Root(bool all){return all?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Folder):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Programs",Folder);}
   static string ScopeName(bool all){return Product+(all?" (All users)":"");}
   static string Menu(bool all){return Path.Combine(Environment.GetFolderPath(all?Environment.SpecialFolder.CommonPrograms:Environment.SpecialFolder.Programs),ScopeName(all)+".lnk");}
